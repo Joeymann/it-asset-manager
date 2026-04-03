@@ -1,0 +1,23 @@
+# Secrets and local credentials
+.env
+!.env.example
+snipeAPI.txt
+Ninja API.txt
+
+# Local editor / Claude
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/

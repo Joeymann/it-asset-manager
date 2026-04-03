@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IT Asset Manager</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Zilla+Slab:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Apply saved theme before render to prevent flash -->
+  <script>
+    (function() {
+      var t = localStorage.getItem('theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="site-brand">
+        <h1 class="site-title">IT Asset Manager</h1>
+        <span class="site-subtitle">Benco Dental &middot; Information Technology</span>
+      </div>
+      <div class="header-controls">
+        <div id="sync-status" class="sync-chip" aria-live="polite">
+          <span class="sync-status__label">Last sync:</span>
+          <span id="sync-status-time" class="sync-status__time">Never</span>
+          <span id="sync-status-result" class="sync-status__result"></span>
+        </div>
+        <button id="sync-btn" class="btn btn-primary" type="button">Sync Now</button>
+        <button id="bulk-import-btn" class="btn btn-secondary" type="button">Bulk Import</button>
+        <button id="theme-toggle" class="btn-theme-toggle" type="button" aria-label="Toggle theme" title="Toggle dark/light mode">
+          <span id="theme-icon">☀️</span>
+        </button>
+        <div class="header-menu-wrapper">
+          <button id="hamburger-btn" class="btn-cheeseburger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="hamburger-menu">
+            <span class="cb-bun-top"></span>
+            <span class="cb-cheese"></span>
+            <span class="cb-lettuce"></span>
+            <span class="cb-patty"></span>
+            <span class="cb-bun-bot"></span>
+          </button>
+          <div id="hamburger-menu" class="hamburger-menu" hidden>
+            <button class="hamburger-menu__item" id="menu-transfer" type="button">Transfer Device</button>
+            <a class="hamburger-menu__item" id="menu-tracy" href="https://www.youtube.com/watch?v=AIOAlaACuv4" target="_blank" rel="noopener noreferrer">Tracy Chapman</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <!-- TAB BAR -->
+    <nav class="tab-bar" role="tablist" aria-label="Main sections">
+      <button class="tab-btn tab-btn--active" role="tab" data-tab="dashboard"
+        id="tab-btn-dashboard" aria-selected="true" aria-controls="tab-dashboard">
+        Dashboard
+      </button>
+      <button class="tab-btn" role="tab" data-tab="local-inventory"
+        id="tab-btn-local-inventory" aria-selected="false" aria-controls="tab-local-inventory">
+        Inventory
+      </button>
+      <button class="tab-btn" role="tab" data-tab="deployed"
+        id="tab-btn-deployed" aria-selected="false" aria-controls="tab-deployed">
+        Deployed Devices
+      </button>
+      <button class="tab-btn" role="tab" data-tab="comin-back"
+        id="tab-btn-comin-back" aria-selected="false" aria-controls="tab-comin-back">
+        Comin&#x2019; Back
+      </button>
+      <button class="tab-btn tab-btn--right-group" role="tab" data-tab="inventory"
+        id="tab-btn-inventory" aria-selected="false" aria-controls="tab-inventory">
+        Snipe Inventory
+      </button>
+      <button class="tab-btn" role="tab" data-tab="ninja"
+        id="tab-btn-ninja" aria-selected="false" aria-controls="tab-ninja">
+        NinjaOne Devices
+      </button>
+    </nav>
+
+    <!-- DASHBOARD TAB: UNIFIED INVENTORY TABLE -->
+    <div id="tab-dashboard" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-dashboard">
+
+      <!-- Stat cards -->
+      <div class="stat-cards">
+        <div class="stat-card" data-tab="dashboard">
+          <span class="stat-value" id="stat-total">—</span>
+          <span class="stat-label">Total Assets</span>
+        </div>
+        <div class="stat-card" data-tab="deployed">
+          <span class="stat-value" id="stat-deployed">—</span>
+          <span class="stat-label">Deployed</span>
+        </div>
+        <div class="stat-card" data-tab="local-inventory">
+          <span class="stat-value" id="stat-available">—</span>
+          <span class="stat-label">Available</span>
+        </div>
+        <div class="stat-card" data-tab="dashboard">
+          <span class="stat-value" id="stat-online">—</span>
+          <span class="stat-label">Online Now</span>
+        </div>
+      </div>
+
+      <!-- Pie chart summary (always visible) -->
+      <div class="dashboard-summary">
+        <div class="pie-chart-wrapper">
+          <canvas id="dashboard-pie-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Red Alert Section -->
+      <div class="collapsible-header wg-collapsible-header">
+        <button id="wg-collapse-btn" class="btn-collapse" type="button" aria-expanded="false" aria-controls="wg-collapsible">
+          <span class="collapse-chevron">&#9654;</span>
+          <span>Red Alert</span>
+          <span id="wg-count" class="collapse-count"></span>
+        </button>
+        <div class="wg-search-wrapper">
+          <input type="text" id="wg-search-input" class="input input--search" placeholder="Search to add device..." autocomplete="off">
+          <div id="wg-autocomplete" class="wg-autocomplete-dropdown" hidden></div>
+        </div>
+      </div>
+      <div id="wg-collapsible" hidden>
+        <div id="wg-empty" class="wg-empty-state">No devices flagged for Red Alert.</div>
+        <div id="wg-table-wrapper" class="table-wrapper" hidden>
+          <table class="data-table" aria-label="Red Alert devices">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Serial</th>
+                <th scope="col">Status</th>
+                <th scope="col">Note</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="wg-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Superstaff Section -->
+      <div class="collapsible-header wg-collapsible-header">
+        <button id="ss-collapse-btn" class="btn-collapse" type="button" aria-expanded="false" aria-controls="ss-collapsible">
+          <span class="collapse-chevron">&#9654;</span>
+          <span>Superstaff</span>
+          <span id="ss-count" class="collapse-count"></span>
+        </button>
+        <div class="wg-search-wrapper">
+          <input type="text" id="ss-search-input" class="input input--search" placeholder="Search to add device..." autocomplete="off">
+          <div id="ss-autocomplete" class="wg-autocomplete-dropdown" hidden></div>
+        </div>
+      </div>
+      <div id="ss-collapsible" hidden>
+        <div id="ss-empty" class="wg-empty-state">No devices in Superstaff queue.</div>
+        <div id="ss-table-wrapper" class="table-wrapper" hidden>
+          <table class="data-table" aria-label="Superstaff devices">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Serial</th>
+                <th scope="col">Status</th>
+                <th scope="col">Note</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ss-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- INVENTORY TAB -->
+    <div id="tab-local-inventory" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-local-inventory" hidden>
+      <div class="panel-toolbar">
+        <div class="toolbar-search">
+          <label for="inventory-search" class="sr-only">Search inventory</label>
+          <input type="search" id="inventory-search" class="input input--search"
+                 placeholder="Search devices..." autocomplete="off">
+        </div>
+        <span id="inventory-count" class="text-muted"></span>
+      </div>
+      <div class="table-wrapper">
+        <table id="inventory-table" class="data-table" aria-label="Available inventory">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Serial</th>
+              <th scope="col">Asset Tag</th>
+              <th scope="col">Model</th>
+              <th scope="col">Status</th>
+              <th scope="col">Assigned To</th>
+              <th scope="col">OS</th>
+              <th scope="col">Last Seen</th>
+              <th scope="col">Online</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventory-body">
+            <tr><td colspan="10">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="inventory-pagination" class="pagination" role="navigation" aria-label="Inventory pagination">
+        <button id="inventory-prev" class="btn btn-secondary pagination__btn" type="button" disabled>Prev</button>
+        <span id="inventory-page-info" class="pagination__info"></span>
+        <button id="inventory-next" class="btn btn-secondary pagination__btn" type="button" disabled>Next</button>
+      </div>
+    </div>
+
+    <!-- DEPLOYED DEVICES TAB -->
+    <div id="tab-deployed" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-deployed" hidden>
+      <div class="panel-toolbar">
+        <div class="toolbar-search">
+          <label for="deployed-search" class="sr-only">Search deployed devices</label>
+          <input type="search" id="deployed-search" class="input input--search"
+                 placeholder="Search devices..." autocomplete="off">
+        </div>
+        <span id="deployed-count" class="text-muted"></span>
+      </div>
+      <div class="table-wrapper">
+        <table id="deployed-table" class="data-table" aria-label="Deployed devices">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Serial</th>
+              <th scope="col">Asset Tag</th>
+              <th scope="col">Model</th>
+              <th scope="col">Status</th>
+              <th scope="col">Assigned To</th>
+              <th scope="col">OS</th>
+              <th scope="col">Last Seen</th>
+              <th scope="col">Online</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="deployed-body">
+            <tr><td colspan="10">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="deployed-pagination" class="pagination" role="navigation" aria-label="Deployed pagination">
+        <button id="deployed-prev" class="btn btn-secondary pagination__btn" type="button" disabled>Prev</button>
+        <span id="deployed-page-info" class="pagination__info"></span>
+        <button id="deployed-next" class="btn btn-secondary pagination__btn" type="button" disabled>Next</button>
+      </div>
+    </div>
+
+    <div id="tab-comin-back" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-comin-back" hidden></div>
+
+    <div id="tab-inventory" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-inventory" hidden>
+
+      <div class="panel-toolbar">
+        <div class="toolbar-search">
+          <label for="asset-search" class="sr-only">Search assets</label>
+          <input
+            type="search"
+            id="asset-search"
+            class="input input--search"
+            placeholder="Search assets..."
+            autocomplete="off"
+          >
+        </div>
+        <div class="toolbar-filters">
+          <label for="status-filter" class="filter-label">Status:</label>
+          <select id="status-filter" class="input input--select">
+            <option value="">All Statuses</option>
+            <option value="2">Ready to Deploy</option>
+            <option value="1">Deployed</option>
+            <option value="3">Archived</option>
+          </select>
+        </div>
+        <div class="toolbar-bulk">
+          <div class="bulk-actions-wrapper">
+            <button id="bulk-btn-inventory" class="btn-bulk" type="button" disabled>Bulk Actions</button>
+            <div id="bulk-menu-inventory" class="bulk-menu" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table id="assets-table" class="data-table" aria-label="Asset inventory">
+          <thead>
+            <tr>
+              <th scope="col" class="col-cb"><input type="checkbox" id="select-all-inventory" aria-label="Select all assets"></th>
+              <th scope="col"></th>
+              <th scope="col">Asset Tag</th>
+              <th scope="col">Name</th>
+              <th scope="col">Serial</th>
+              <th scope="col">Model</th>
+              <th scope="col">Status</th>
+              <th scope="col">Assigned To</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="assets-body">
+            <!-- Populated by app.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="assets-pagination" class="pagination" role="navigation" aria-label="Asset list pagination">
+        <button id="assets-prev" class="btn btn-secondary pagination__btn" type="button" disabled>Prev</button>
+        <span id="assets-page-info" class="pagination__info"></span>
+        <button id="assets-next" class="btn btn-secondary pagination__btn" type="button" disabled>Next</button>
+      </div>
+    </div>
+
+    <!-- NINJAONE DEVICES TAB -->
+    <div id="tab-ninja" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ninja" hidden>
+
+      <div class="panel-toolbar">
+        <div class="toolbar-bulk">
+          <div class="bulk-actions-wrapper">
+            <button id="bulk-btn-ninja" class="btn-bulk" type="button" disabled>Bulk Actions</button>
+            <div id="bulk-menu-ninja" class="bulk-menu" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table id="ninja-table" class="data-table" aria-label="NinjaOne devices">
+          <thead>
+            <tr>
+              <th scope="col" class="col-cb"><input type="checkbox" id="select-all-ninja" aria-label="Select all devices"></th>
+              <th scope="col"></th>
+              <th scope="col">Name</th>
+              <th scope="col">Serial</th>
+              <th scope="col">OS</th>
+              <th scope="col">Last Seen</th>
+              <th scope="col">Online</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ninja-body">
+            <!-- Populated by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- CHECKOUT MODAL -->
+  <div
+    id="checkout-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="checkout-modal-title"
+    hidden
+  >
+    <div class="modal__dialog">
+      <div class="modal__header">
+        <h2 id="checkout-modal-title" class="modal__title">Check Out Asset</h2>
+        <button class="modal__close btn btn-icon" type="button" data-dismiss="checkout-modal" aria-label="Close checkout dialog">&times;</button>
+      </div>
+      <div class="modal__body">
+        <form id="checkout-form" novalidate>
+          <input type="hidden" id="checkout-asset-id" name="asset_id">
+
+          <div class="form-group">
+            <label for="checkout-user-search" class="form-label">Assign To <span aria-hidden="true">*</span></label>
+            <div class="user-search-wrap">
+              <input
+                type="text"
+                id="checkout-user-search"
+                class="input"
+                placeholder="Type a name to search…"
+                autocomplete="off"
+                aria-label="Search for a user"
+                aria-autocomplete="list"
+                aria-controls="checkout-user-results"
+              >
+              <ul id="checkout-user-results" class="user-search-results" hidden role="listbox"></ul>
+            </div>
+            <input type="hidden" id="checkout-user-id" name="user_id">
+            <small id="checkout-user-hint" class="user-search-hint"></small>
+          </div>
+
+          <div class="form-group">
+            <label for="checkout-expected-checkin" class="form-label">Expected Check-In Date</label>
+            <input
+              type="date"
+              id="checkout-expected-checkin"
+              name="expected_checkin"
+              class="input"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="checkout-notes" class="form-label">Notes</label>
+            <textarea
+              id="checkout-notes"
+              name="notes"
+              class="input input--textarea"
+              rows="3"
+              placeholder="Optional notes..."
+            ></textarea>
+          </div>
+
+          <div class="modal__footer">
+            <button type="submit" class="btn btn-primary">Check Out</button>
+            <button type="button" class="btn btn-secondary" data-dismiss="checkout-modal">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKIN MODAL -->
+  <div
+    id="checkin-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="checkin-modal-title"
+    hidden
+  >
+    <div class="modal__dialog">
+      <div class="modal__header">
+        <h2 id="checkin-modal-title" class="modal__title">Check In Asset</h2>
+        <button class="modal__close btn btn-icon" type="button" data-dismiss="checkin-modal" aria-label="Close check-in dialog">&times;</button>
+      </div>
+      <div class="modal__body">
+        <form id="checkin-form" novalidate>
+          <input type="hidden" id="checkin-asset-id" name="asset_id">
+
+          <div class="form-group">
+            <label for="checkin-notes" class="form-label">Notes</label>
+            <textarea
+              id="checkin-notes"
+              name="notes"
+              class="input input--textarea"
+              rows="3"
+              placeholder="Optional notes..."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="checkin-status" class="form-label">Set Status To <span aria-hidden="true">*</span></label>
+            <select id="checkin-status" name="status_id" class="input input--select" required>
+              <option value="2">Ready to Deploy</option>
+              <option value="3">Archived</option>
+            </select>
+          </div>
+
+          <div class="modal__footer">
+            <button type="submit" class="btn btn-primary">Check In</button>
+            <button type="button" class="btn btn-secondary" data-dismiss="checkin-modal">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSFER MODAL -->
+  <div id="transfer-modal" class="modal" role="dialog" aria-modal="true"
+       aria-labelledby="transfer-modal-title" hidden>
+    <div class="modal__dialog">
+      <div class="modal__header">
+        <h2 id="transfer-modal-title" class="modal__title">Transfer Device</h2>
+        <button class="modal__close btn btn-icon" type="button"
+                data-dismiss="transfer-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal__body">
+        <form id="transfer-form" novalidate>
+          <div class="form-group">
+            <label for="transfer-source-input" class="form-label">
+              Source Device <span aria-hidden="true">*</span>
+              <span class="form-hint">Currently deployed device to transfer FROM</span>
+            </label>
+            <input type="text" id="transfer-source-input" class="input"
+                   placeholder="Type name or serial..." autocomplete="off" list="transfer-source-list">
+            <datalist id="transfer-source-list"></datalist>
+            <input type="hidden" id="transfer-source-id">
+          </div>
+          <div class="form-group">
+            <label for="transfer-target-input" class="form-label">
+              Target Device <span aria-hidden="true">*</span>
+              <span class="form-hint">New device to transfer TO</span>
+            </label>
+            <input type="text" id="transfer-target-input" class="input"
+                   placeholder="Type name or serial..." autocomplete="off" list="transfer-target-list">
+            <datalist id="transfer-target-list"></datalist>
+            <input type="hidden" id="transfer-target-id">
+          </div>
+          <div id="transfer-status" class="transfer-status" hidden></div>
+          <div class="modal__footer">
+            <button type="submit" class="btn btn-primary">Transfer</button>
+            <button type="button" class="btn btn-secondary" data-dismiss="transfer-modal">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- WHITE GLOVE NOTE MODAL -->
+  <div
+    id="wg-note-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wg-note-modal-title"
+    hidden
+  >
+    <div class="modal__dialog">
+      <div class="modal__header">
+        <h2 id="wg-note-modal-title" class="modal__title">Add to Red Alert</h2>
+        <button class="modal__close btn btn-icon" type="button" data-dismiss="wg-note-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal__body">
+        <p id="wg-note-device-name" class="wg-note-device-name"></p>
+        <div class="form-group">
+          <label for="wg-note-input" class="form-label">Note (optional)</label>
+          <input type="text" id="wg-note-input" class="input" placeholder="e.g. New hire, screen cracked...">
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button id="wg-note-confirm" type="button" class="btn btn-primary">Add to Red Alert</button>
+        <button id="wg-note-cancel" type="button" class="btn btn-secondary" data-dismiss="wg-note-modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPERSTAFF NOTE MODAL -->
+  <div
+    id="ss-note-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ss-note-modal-title"
+    hidden
+  >
+    <div class="modal__dialog">
+      <div class="modal__header">
+        <h2 id="ss-note-modal-title" class="modal__title">Add to Superstaff</h2>
+        <button class="modal__close btn btn-icon" type="button" data-dismiss="ss-note-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal__body">
+        <p id="ss-note-device-name" class="wg-note-device-name"></p>
+        <div class="form-group">
+          <label for="ss-note-input" class="form-label">Note (optional)</label>
+          <input type="text" id="ss-note-input" class="input" placeholder="e.g. VIP user, executive laptop...">
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button id="ss-note-confirm" type="button" class="btn btn-primary">Add to Superstaff</button>
+        <button id="ss-note-cancel" type="button" class="btn btn-secondary" data-dismiss="ss-note-modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden aria-hidden="true"></div>
+
+  <!-- SPINNER OVERLAY -->
+  <div id="spinner" class="spinner-overlay" hidden aria-live="assertive" aria-label="Loading">
+    <div class="spinner-overlay__inner">
+      <div class="spinner" role="status"></div>
+      <p class="spinner-overlay__message">Loading, please wait...</p>
+    </div>
+  </div>
+
+  <footer class="app-footer">A Soups and Badfinger Production, Copywrite 2026</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
